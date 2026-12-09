@@ -1,0 +1,70 @@
+name: 雷达随身版 APK 构建
+
+on:
+  push:
+    paths:
+      - 'simradar-pocket.zip'
+  workflow_dispatch:
+    inputs:
+      zip_url:
+        description: '可选：zip 的下载地址（留空则使用仓库内 simradar-pocket.zip）'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 获取工程 zip
+        run: |
+          if [ -n "${{ inputs.zip_url }}" ]; then
+            echo "从 URL 下载 zip: ${{ inputs.zip_url }}"
+            curl -fsSL -o simradar-pocket.zip "${{ inputs.zip_url }}"
+          elif [ -f simradar-pocket.zip ]; then
+            echo "使用仓库内 simradar-pocket.zip"
+          else
+            echo "::error::未找到 simradar-pocket.zip，请将其上传到仓库根目录，或在 workflow_dispatch 中提供 zip_url"
+            exit 1
+          fi
+          ls -la simradar-pocket.zip
+
+      - name: 解压工程
+        run: |
+          mkdir -p simradar-pocket
+          unzip -o simradar-pocket.zip -d simradar-pocket
+          echo "=== 解压完成，文件清单 ==="
+          find simradar-pocket -type f | sort
+
+      - name: 设置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 设置 Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+
+      - name: 安装 Gradle 8.5
+        run: |
+          GRADLE_VERSION=8.5
+          curl -fsSL -o $RUNNER_TEMP/gradle.zip \
+            https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip
+          unzip -q $RUNNER_TEMP/gradle.zip -d $RUNNER_TEMP
+          echo "$RUNNER_TEMP/gradle-${GRADLE_VERSION}/bin" >> $GITHUB_PATH
+          gradle --version
+
+      - name: 编译 APK
+        working-directory: simradar-pocket
+        run: gradle assembleRelease --no-daemon
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: simradar-pocket-apk
+          path: simradar-pocket/app/build/outputs/apk/release/*.apk
+          retention-days: 30
