@@ -11,6 +11,10 @@ on:
         required: false
         default: ''
 
+# 允许 GITHUB_TOKEN 推送：默认只读权限，提交 APK 到仓库会 403
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
