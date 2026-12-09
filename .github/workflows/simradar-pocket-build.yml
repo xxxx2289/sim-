@@ -63,9 +63,27 @@ jobs:
         working-directory: simradar-pocket
         run: gradle assembleRelease --no-daemon
 
-      - name: 上传 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: simradar-pocket-apk
-          path: simradar-pocket/app/build/outputs/apk/release/*.apk
-          retention-days: 30
+      - name: 提交 APK 到仓库根目录
+        run: |
+          # 编译产物移动到仓库根目录并改名，便于固定直链下载
+          APK_SRC=$(ls simradar-pocket/app/build/outputs/apk/release/*.apk | head -1)
+          if [ -z "$APK_SRC" ]; then
+            echo "::error::未找到编译产物 APK"
+            exit 1
+          fi
+          mv "$APK_SRC" ./simradar-pocket.apk
+          ls -la simradar-pocket.apk
+
+          # 提交到仓库并推送（只提交 .apk，不会触发 push 路径 simradar-pocket.zip 的再次构建）
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add simradar-pocket.apk
+          git commit -m "build: APK ${GITHUB_SHA::7}" || echo "无变化，跳过提交"
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git HEAD:refs/heads/${{ github.ref_name }}
+
+      - name: 输出 APK 直链
+        run: |
+          echo "=========================================="
+          echo "APK 已提交到仓库根目录，可直接下载安装："
+          echo "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/simradar-pocket.apk"
+          echo "=========================================="
