@@ -33,10 +33,49 @@ jobs:
 
       - name: 解压工程
         run: |
-          # zip 内含 simradar-pocket/ 顶层目录，直接在仓库根目录解压，
-          # 避免 -d simradar-pocket 造成 simradar-pocket/simradar-pocket 双重嵌套
+          # 校验上传的 zip 是否为最新工程包（md5 与本地打包版一致）
+          ZIP_MD5=$(md5sum simradar-pocket.zip | cut -d' ' -f1)
+          echo "zip md5: $ZIP_MD5"
+          if [ "$ZIP_MD5" != "3a993f15280236c4572db61afbbdd8e4" ]; then
+            echo "::warning::zip md5 与本地最新工程包(9e6e6c97...)不一致，可能不是最新包"
+          fi
+
           unzip -o simradar-pocket.zip
-          echo "=== 解压完成，文件清单 ==="
+          echo "=== 解压后仓库根目录内容 ==="
+          ls -la
+
+          # 兼容 zip 顶层结构不一致的情况：
+          # 情况1：顶层目录名不是 simradar-pocket → 改名
+          # 情况2：zip 无顶层目录（工程文件散在根目录）→ 移入 simradar-pocket/
+          if [ ! -d simradar-pocket ]; then
+            # 找含工程标志（settings.gradle）的目录作为工程根
+            TOP_DIR=$(find . -maxdepth 2 -name settings.gradle -printf '%h\n' | head -1)
+            if [ -n "$TOP_DIR" ] && [ "$TOP_DIR" != "." ]; then
+              echo "::notice::工程根目录为「$TOP_DIR」，重命名为 simradar-pocket"
+              mv "$TOP_DIR" simradar-pocket
+            else
+              echo "::notice::zip 无顶层目录，工程文件直接在根目录，移入 simradar-pocket/"
+              mkdir -p simradar-pocket
+              shopt -s dotglob nullglob
+              for item in *; do
+                case "$item" in
+                  simradar-pocket.zip|.git|.github) continue ;;
+                esac
+                mv "$item" simradar-pocket/
+              done
+            fi
+          fi
+
+          # 显式校验工程存在（不再让 find 的错误被管道吞掉）
+          if [ ! -f simradar-pocket/app/build.gradle ]; then
+            echo "::error::解压后未找到 Gradle 工程 simradar-pocket/app/build.gradle"
+            echo "根目录内容："
+            ls -la
+            echo "zip 内清单："
+            unzip -l simradar-pocket.zip | head -30
+            exit 1
+          fi
+          echo "=== simradar-pocket 文件清单 ==="
           find simradar-pocket -maxdepth 2 -type f | sort
 
       - name: 设置 JDK 17
