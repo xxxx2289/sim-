@@ -33,10 +33,11 @@ jobs:
 
       - name: 解压工程
         run: |
-          mkdir -p simradar-pocket
-          unzip -o simradar-pocket.zip -d simradar-pocket
+          # zip 内含 simradar-pocket/ 顶层目录，直接在仓库根目录解压，
+          # 避免 -d simradar-pocket 造成 simradar-pocket/simradar-pocket 双重嵌套
+          unzip -o simradar-pocket.zip
           echo "=== 解压完成，文件清单 ==="
-          find simradar-pocket -type f | sort
+          find simradar-pocket -maxdepth 2 -type f | sort
 
       - name: 设置 JDK 17
         uses: actions/setup-java@v4
