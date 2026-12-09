@@ -40,8 +40,8 @@ jobs:
           # 校验上传的 zip 是否为最新工程包（md5 与本地打包版一致）
           ZIP_MD5=$(md5sum simradar-pocket.zip | cut -d' ' -f1)
           echo "zip md5: $ZIP_MD5"
-          if [ "$ZIP_MD5" != "3a993f15280236c4572db61afbbdd8e4" ]; then
-            echo "::warning::zip md5 与本地最新工程包(9e6e6c97...)不一致，可能不是最新包"
+          if [ "$ZIP_MD5" != "e65cf98c2416d4adb430fea7a7f803df" ]; then
+            echo "::warning::zip md5 与本地最新工程包(e65cf98c...)不一致，可能不是最新包"
           fi
 
           unzip -o simradar-pocket.zip
